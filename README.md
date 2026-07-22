@@ -4,7 +4,7 @@ A modern and responsive personal portfolio website built using **HTML, CSS, and 
 
 ## 🚀 Live Demo
 
-🔗 https://ravitej0407.github.io/
+🔗https://ravitej0407.github.io/portfolio/
 
 ## 📌 Features
 
