@@ -459,6 +459,47 @@
     /* ---------------------------------------------------------
        Projects Section
        --------------------------------------------------------- */
+    function resolveApiUrl(path, baseUrl = DATA.apiBaseUrl || "") {
+      if (path.startsWith("http://") || path.startsWith("https://")) return path;
+      const cleanBase = baseUrl.replace(/\/+$/, "");
+      return `${cleanBase}${path}`;
+    }
+
+    function canCallBackend(baseUrl = DATA.apiBaseUrl || "") {
+      return Boolean(baseUrl) || window.location.protocol.startsWith("http");
+    }
+
+    function trackProjectClick(projectId) {
+      if (!canCallBackend()) return;
+      const url = resolveApiUrl(`/api/projects/${encodeURIComponent(projectId)}/click`);
+      fetch(url, { method: "POST", keepalive: true }).catch(() => {});
+    }
+
+    function mergePortfolioData(base, remote) {
+      if (!remote || typeof remote !== "object") return base;
+      return {
+        ...base,
+        brand: remote.brand ? { ...base.brand, ...remote.brand } : base.brand,
+        hero: remote.hero ? { ...base.hero, ...remote.hero } : base.hero,
+        about: remote.about ? { ...base.about, ...remote.about } : base.about,
+        education:
+          remote.education && Array.isArray(remote.education.items) && remote.education.items.length
+            ? { ...base.education, items: remote.education.items }
+            : base.education,
+        skills:
+          remote.skills && Array.isArray(remote.skills.categories) && remote.skills.categories.length
+            ? { ...base.skills, categories: remote.skills.categories }
+            : base.skills,
+        projects:
+          remote.projects && Array.isArray(remote.projects.items) && remote.projects.items.length
+            ? { ...base.projects, items: remote.projects.items }
+            : base.projects,
+        contact: remote.contact ? { ...base.contact, ...remote.contact } : base.contact,
+        socials:
+          Array.isArray(remote.socials) && remote.socials.length ? remote.socials : base.socials,
+      };
+    }
+
     function Projects({ projects }) {
       return (
         <section id="projects" className="section">
@@ -504,6 +545,7 @@
                           target="_blank"
                           rel="noopener noreferrer"
                           className="btn btn--primary btn--sm"
+                          onClick={() => trackProjectClick(project.id)}
                         >
                           <i className="fa-solid fa-arrow-up-right-from-square"></i>
                           Live Demo
@@ -517,6 +559,7 @@
                           className={`btn btn--sm ${
                             project.liveUrl ? "btn--secondary" : "btn--primary"
                           }`}
+                          onClick={() => trackProjectClick(project.id)}
                         >
                           <i className="fa-brands fa-github"></i>
                           GitHub Repo
@@ -537,7 +580,8 @@
        --------------------------------------------------------- */
     async function submitContactMessage(payload, config) {
       if (config.mode === "fastapi") {
-        const res = await fetch(config.fastapiEndpoint, {
+        const endpoint = resolveApiUrl(config.fastapiEndpoint || "/api/contact");
+        const res = await fetch(endpoint, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -545,10 +589,14 @@
           },
           body: JSON.stringify(payload),
         });
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          throw new Error("Could not submit message to FastAPI backend.");
+          const detail = Array.isArray(data.detail)
+            ? data.detail[0]?.msg || "Please check your inputs and try again."
+            : data.detail;
+          throw new Error(detail || "Could not submit message to the FastAPI backend.");
         }
-        return res.json().catch(() => ({}));
+        return data;
       }
 
       const formData = new FormData();
@@ -714,9 +762,9 @@
                   <p className="form-note">
                     <i className="fa-solid fa-circle-info"></i>
                     <span>
-                      Configured for{" "}
-                      {contact.mode === "fastapi" ? "FastAPI" : "Formspree"} in{" "}
-                      <code>data.js</code>. Ready to switch to FastAPI anytime.
+                      {contact.mode === "fastapi"
+                        ? "Messages are saved securely via FastAPI + MySQL."
+                        : "Configured for Formspree in data.js."}
                     </span>
                   </p>
                 </form>
@@ -766,8 +814,40 @@
        Root App
        --------------------------------------------------------- */
     function App() {
-      const activeSection = useActiveSection(DATA.navLinks);
+      const [portfolio, setPortfolio] = useState(DATA);
+      const activeSection = useActiveSection(portfolio.navLinks);
       useScrollReveal();
+
+      useEffect(() => {
+        if (!canCallBackend()) return;
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3500);
+
+        fetch(resolveApiUrl("/api/portfolio"), { signal: controller.signal })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((remote) => {
+            if (remote) {
+              setPortfolio((prev) => mergePortfolioData(prev, remote));
+            }
+          })
+          .catch(() => {
+            // Silently fall back to static window.PORTFOLIO_DATA
+          })
+          .finally(() => clearTimeout(timer));
+
+        fetch(resolveApiUrl("/api/analytics/view"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ page_path: window.location.pathname || "/" }),
+          keepalive: true,
+        }).catch(() => {});
+
+        return () => {
+          clearTimeout(timer);
+          controller.abort();
+        };
+      }, []);
 
       return (
         <div className="app-shell">
@@ -776,21 +856,21 @@
           <div className="bg-orb bg-orb--two" aria-hidden="true"></div>
 
           <Navbar
-            brand={DATA.brand}
-            navLinks={DATA.navLinks}
+            brand={portfolio.brand}
+            navLinks={portfolio.navLinks}
             activeSection={activeSection}
           />
 
           <main>
-            <Hero hero={DATA.hero} />
-            <About about={DATA.about} />
-            <Education education={DATA.education} />
-            <Skills skills={DATA.skills} />
-            <Projects projects={DATA.projects} />
-            <Contact contact={DATA.contact} socials={DATA.socials} />
+            <Hero hero={portfolio.hero} />
+            <About about={portfolio.about} />
+            <Education education={portfolio.education} />
+            <Skills skills={portfolio.skills} />
+            <Projects projects={portfolio.projects} />
+            <Contact contact={portfolio.contact} socials={portfolio.socials} />
           </main>
 
-          <Footer brand={DATA.brand} navLinks={DATA.navLinks} />
+          <Footer brand={portfolio.brand} navLinks={portfolio.navLinks} />
         </div>
       );
     }

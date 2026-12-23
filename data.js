@@ -11,6 +11,10 @@
  */
 
 window.PORTFOLIO_DATA = {
+  // Leave blank when served by FastAPI (uses same origin: /api/...).
+  // For GitHub Pages calling a deployed API, set e.g. "https://your-api.onrender.com".
+  apiBaseUrl: "",
+
   brand: {
     name: "RG RAVITEJ",
     handle: "RaviTejCodeSphere",
@@ -279,10 +283,10 @@ window.PORTFOLIO_DATA = {
           {
             name: "FastAPI",
             icon: "fa-solid fa-rocket",
-            level: "Next Up",
-            tone: "next",
+            level: "Working Knowledge",
+            tone: "working",
             accent: "#34d399",
-            description: "Planned Python REST backend for contact APIs and future services.",
+            description: "Python REST backend powering contact APIs, analytics, and portfolio data.",
           },
         ],
       },
@@ -387,12 +391,12 @@ window.PORTFOLIO_DATA = {
     subtitle:
       "Have an internship opportunity, collaboration idea, or question? Send a message below — I'll get back to you soon.",
     /**
-     * Switch `mode` to "fastapi" when the FastAPI backend is ready.
+     * Contact submission mode:
+     * - "fastapi":   posts JSON { name, email, message } to `fastapiEndpoint` (MySQL)
      * - "formspree": posts FormData to `formspreeEndpoint`
-     * - "fastapi":   posts JSON { name, email, message } to `fastapiEndpoint`
      */
-    mode: "formspree",
-    formspreeEndpoint: "https://formspree.io/f/xyzzabcd", // Replace with your real Formspree ID
+    mode: "fastapi",
+    formspreeEndpoint: "https://formspree.io/f/xyzzabcd", // Backup if you switch back to Formspree
     fastapiEndpoint: "/api/contact",
     email: "ravitej0407@gmail.com",
     responseTime: "Usually replies within 24–48 hours",
